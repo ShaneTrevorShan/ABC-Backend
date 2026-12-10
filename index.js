@@ -1,0 +1,77 @@
+let express = require("express");
+let app = express();
+
+const { Pool } = require("pg");
+require("dotenv").config();
+const cors = require("cors");
+
+const pool = new Pool({
+    connectionString: process.env.DATABASE_URL,
+    ssl: { rejectUnauthorized: false },
+});
+
+app.use(cors());
+app.use(express.json());
+
+app.post("/signup", async (req, res) => {
+    const { username, password } = req.body;
+    try {
+        const result = await pool.query(
+            "INSERT INTO abc_users (username, password) VALUES ($1, $2) RETURNING id, username",
+            [username, password]
+        );
+        res.status(201).json(result.rows[0]);
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ error: "Something went wrong" });
+    }
+});
+
+app.post("/login", async (req, res) => {
+    const { username, password } = req.body;
+    try {
+        const result = await pool.query(
+            "SELECT id, username FROM abc_users WHERE username = $1 AND password = $2",
+            [username, password]
+        );
+        if (result.rows.length === 0) {
+            return res.status(404).json({ error: "Invalid username or password" });
+        }
+        res.json(result.rows[0]);
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ error: "Something went wrong" });
+    }
+});
+
+app.get("/posts", async (req, res) => {
+    try {
+        const result = await pool.query(
+            "SELECT abc_posts.id, abc_posts.title, abc_posts.content, abc_posts.created_at, abc_users.username AS author FROM abc_posts JOIN abc_users ON abc_posts.user_id = abc_users.id ORDER BY abc_posts.created_at DESC"
+        );
+        res.json(result.rows);
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ error: "Something went wrong" });
+    }
+});
+
+app.post("/posts", async (req, res) => {
+    const { title, content, user_id } = req.body;
+    try {
+        const result = await pool.query("INSERT INTO abc_posts (title, content, user_id) VALUES ($1, $2, $3) RETURNING *", [title, content, user_id]);
+        res.status(201).json(result.rows[0]);
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ error: "Something went wrong" });
+    }
+});
+
+app.use((req, res) => {
+    res.status(404).json({ error: "Route not found" });
+});
+
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => {
+    console.log(`Mini Blog API listening on port ${PORT}`);
+});
