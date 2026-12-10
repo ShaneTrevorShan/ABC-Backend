@@ -69,11 +69,11 @@ app.post("/posts", async (req, res) => {
 
 app.patch("/posts/:id", async (req, res) => {
     const { id } = req.params;
-    const { title, content } = req.body;
+    const { title, content, user_id } = req.body;
     try {
         const result = await pool.query(
-            "UPDATE abc_posts SET title = COALESCE($1, title), content = COALESCE($2, content) WHERE id = $3 RETURNING *",
-            [title, content, id]
+            "UPDATE abc_posts SET title = COALESCE($1, title), content = COALESCE($2, content) WHERE id = $3 AND user_id = $4 RETURNING *",
+            [title, content, id, user_id]
         );
         if (result.rows.length === 0) {
             return res.status(404).json({ error: "Post not found" });
@@ -87,9 +87,10 @@ app.patch("/posts/:id", async (req, res) => {
 
 app.delete("/posts/:id", async (req, res) => {
     const { id } = req.params;
+    const { user_id } = req.body;
     try {
         const result = await pool.query(
-            "DELETE FROM abc_posts WHERE id = $1 RETURNING *", [id]
+            "DELETE FROM abc_posts WHERE id = $1 AND user+id RETURNING *", [id, user_id]
         );
         if (result.rows.length === 0) {
             return res.status(404).json({ error: "Post not found" });
