@@ -67,6 +67,26 @@ app.post("/posts", async (req, res) => {
     }
 });
 
+app.patch("/posts/:id", async (req, res) => {
+    const { id } = req.params;
+    const { title, content } = req.body;
+    try {
+        const result = await pool.query(
+            "UPDATE abc_posts SET title = COALESCE($1, title), content = COALESCE($2, content) WHERE id = $3 RETURNING *",
+            [title, content, id]
+        );
+        if (result.rows.length === 0) {
+            return res.status(404).json({ error: "Post not found" });
+        }
+        res.json(result.rows[0]);
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ error: "Something went wrong" });
+    }
+});
+
+
+
 app.use((req, res) => {
     res.status(404).json({ error: "Route not found" });
 });
