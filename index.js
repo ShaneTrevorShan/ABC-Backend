@@ -94,7 +94,7 @@ app.delete("/posts/:id", async (req, res) => {
         if (result.rows.length === 0) {
             return res.status(404).json({ error: "Post not found" });
         }
-        res.join({ message: "Post deleted!", post: result.rows[0] });
+        res.json({ message: "Post deleted!", post: result.rows[0] });
     } catch (err) {
         console.error(err);
         res.status(500).json({ error: "Something went wrong" });
