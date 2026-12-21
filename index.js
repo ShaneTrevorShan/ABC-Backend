@@ -5,6 +5,7 @@ const { Pool } = require("pg");
 require("dotenv").config();
 const cors = require("cors");
 const bcrypt = require("bcrypt");
+const jwt = require("jsonwebtoken");
 
 const pool = new Pool({
     connectionString: process.env.DATABASE_URL,
@@ -46,7 +47,12 @@ app.post("/login", async (req, res) => {
         if (!valid) {
             return res.status(401).json({ error: "Invalid username or password" });
         }
-        res.json({ id: user.id, username: user.username });
+        const token = jwt.sign(
+            { userId: user.id, username: user.username },
+            process.env.JWT_SECRET,
+            { expiresIn: "15m" }
+        );
+        res.json({ token });
     } catch (err) {
         console.error(err);
         res.status(500).json({ error: "Something went wrong" });
