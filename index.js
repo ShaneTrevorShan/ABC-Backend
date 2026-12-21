@@ -4,6 +4,7 @@ let app = express();
 const { Pool } = require("pg");
 require("dotenv").config();
 const cors = require("cors");
+const bcrypt = require("bcrypt");
 
 const pool = new Pool({
     connectionString: process.env.DATABASE_URL,
@@ -16,9 +17,10 @@ app.use(express.json());
 app.post("/signup", async (req, res) => {
     const { username, password } = req.body;
     try {
+        const hash = await bcrypt.hash(password, 12);
         const result = await pool.query(
             "INSERT INTO abc_users (username, password) VALUES ($1, $2) RETURNING id, username",
-            [username, password]
+            [username, hash]
         );
         res.status(201).json(result.rows[0]);
     } catch (err) {
@@ -31,13 +33,20 @@ app.post("/login", async (req, res) => {
     const { username, password } = req.body;
     try {
         const result = await pool.query(
-            "SELECT id, username FROM abc_users WHERE username = $1 AND password = $2",
-            [username, password]
+            "SELECT id, username, password FROM abc_users WHERE username = $1",
+            [username]
         );
         if (result.rows.length === 0) {
             return res.status(404).json({ error: "Invalid username or password" });
         }
-        res.json(result.rows[0]);
+
+        const user = result.rows[0];
+        const valid = await bcrypt.compare(password, user.password);
+
+        if (!valid) {
+            return res.status(401).json({ error: "Invalid username or password" });
+        }
+        res.json({ id: user.id, username: user.username });
     } catch (err) {
         console.error(err);
         res.status(500).json({ error: "Something went wrong" });
