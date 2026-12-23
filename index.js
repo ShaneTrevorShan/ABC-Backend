@@ -66,6 +66,24 @@ app.post("/login", async (req, res) => {
     }
 });
 
+app.post("/refresh", (req, res) => {
+    const { refreshToken } = req.body;
+    if (!refreshToken) {
+        return res.status(401).json({ error: "Missing refresh token" });
+    }
+    jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET, (err, decoded) => {
+        if (err) {
+            return res.status(401).json({ error: "Invalid or expired refresh token" });
+        }
+        const accessToken = jwt.sign(
+            { userId: decoded.userId, username: decoded.username },
+            process.env.JWT_SECRET,
+            { expiresIn: "15m" }
+        );
+        res.json({ accessToken });
+    });
+});
+
 app.get("/posts", async (req, res) => {
     try {
         const result = await pool.query(
