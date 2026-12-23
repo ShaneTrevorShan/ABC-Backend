@@ -95,6 +95,10 @@ function verifyToken(req, res, next) {
     });
 }
 
+app.get("/whoami", verifyToken, (req, res) => {
+    res.json({ userId: req.user.userId, username: req.user.username });
+});
+
 app.get("/posts", async (req, res) => {
     try {
         const result = await pool.query(
