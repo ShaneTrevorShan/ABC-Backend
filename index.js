@@ -47,12 +47,19 @@ app.post("/login", async (req, res) => {
         if (!valid) {
             return res.status(401).json({ error: "Invalid username or password" });
         }
-        const token = jwt.sign(
+        const accessToken = jwt.sign(
             { userId: user.id, username: user.username },
             process.env.JWT_SECRET,
             { expiresIn: "15m" }
         );
-        res.json({ token });
+
+        const refreshToken = jwt.sign(
+            { userId: user.id, username: user.username },
+            process.env.JWT_REFRESH_SECRET,
+            { expiresIn: "7d" }
+        );
+
+        res.json({ accessToken, refreshToken });
     } catch (err) {
         console.error(err);
         res.status(500).json({ error: "Something went wrong" });
