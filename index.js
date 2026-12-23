@@ -67,17 +67,6 @@ app.post("/login", async (req, res) => {
 });
 
 app.post("/refresh", (req, res) => {
-    function verifyToken(req, res, next) {
-        const auth = req.headers.authorization;
-        if (!auth) return res.status(401).end();
-        const token = auth.split(" ")[1];
-        jwt.verify(token, process.env.JWT_SECRET, (err, decoded) => {
-            if (err) return res.status(401).end();
-            req.user = decoded;
-            next();
-        });
-    }
-
     const { refreshToken } = req.body;
     if (!refreshToken) {
         return res.status(401).json({ error: "Missing refresh token" });
@@ -94,6 +83,17 @@ app.post("/refresh", (req, res) => {
         res.json({ accessToken });
     });
 });
+
+function verifyToken(req, res, next) {
+    const auth = req.headers.authorization;
+    if (!auth) return res.status(401).end();
+    const token = auth.split(" ")[1];
+    jwt.verify(token, process.env.JWT_SECRET, (err, decoded) => {
+        if (err) return res.status(401).end();
+        req.user = decoded;
+        next();
+    });
+}
 
 app.get("/posts", async (req, res) => {
     try {
