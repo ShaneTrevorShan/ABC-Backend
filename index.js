@@ -111,10 +111,13 @@ app.get("/posts", async (req, res) => {
     }
 });
 
-app.post("/posts", async (req, res) => {
-    const { title, content, user_id } = req.body;
+app.post("/posts", verifyToken, async (req, res) => {
+    const { title, content } = req.body;
     try {
-        const result = await pool.query("INSERT INTO abc_posts (title, content, user_id) VALUES ($1, $2, $3) RETURNING *", [title, content, user_id]);
+        const result = await pool.query(
+            "INSERT INTO abc_posts (title, content, user_id) VALUES ($1, $2, $3) RETURNING *",
+            [title, content, req.user.userId]
+        );
         res.status(201).json(result.rows[0]);
     } catch (err) {
         console.error(err);
@@ -122,7 +125,7 @@ app.post("/posts", async (req, res) => {
     }
 });
 
-app.patch("/posts/:id", async (req, res) => {
+app.patch("/posts/:id", verifyToken, async (req, res) => {
     const { id } = req.params;
     const { title, content, user_id } = req.body;
     try {
@@ -140,7 +143,7 @@ app.patch("/posts/:id", async (req, res) => {
     }
 });
 
-app.delete("/posts/:id", async (req, res) => {
+app.delete("/posts/:id", verifyToken, async (req, res) => {
     const { id } = req.params;
     const { user_id } = req.body;
     try {
