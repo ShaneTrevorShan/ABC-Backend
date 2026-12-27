@@ -34,7 +34,7 @@ app.post("/login", async (req, res) => {
     const { username, password } = req.body;
     try {
         const result = await pool.query(
-            "SELECT id, username, password FROM abc_users WHERE username = $1",
+            "SELECT id, username, password, role FROM abc_users WHERE username = $1",
             [username]
         );
         if (result.rows.length === 0) {
@@ -48,13 +48,13 @@ app.post("/login", async (req, res) => {
             return res.status(401).json({ error: "Invalid username or password" });
         }
         const accessToken = jwt.sign(
-            { userId: user.id, username: user.username },
+            { userId: user.id, username: user.username, role: user.role },
             process.env.JWT_SECRET,
             { expiresIn: "15m" }
         );
 
         const refreshToken = jwt.sign(
-            { userId: user.id, username: user.username },
+            { userId: user.id, username: user.username, role: user.role },
             process.env.JWT_REFRESH_SECRET,
             { expiresIn: "7d" }
         );
@@ -98,6 +98,15 @@ function verifyToken(req, res, next) {
 app.get("/whoami", verifyToken, (req, res) => {
     res.json({ userId: req.user.userId, username: req.user.username });
 });
+
+function requireRole(role) {
+    return (req, res, next) => {
+        if (req.user.role !== role) {
+            return res.status(403).end();
+        }
+        next();
+    };
+}
 
 app.get("/posts", async (req, res) => {
     try {
