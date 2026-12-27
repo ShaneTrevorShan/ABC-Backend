@@ -169,6 +169,20 @@ app.delete("/posts/:id", verifyToken, async (req, res) => {
     }
 });
 
+app.delete("/posts/:id/force", verifyToken, requireRole("admin"), async (req, res) => {
+    try {
+        const result = await pool.query(
+            "DELETE FROM abc_posts WHERE id = $1 RETURNING *",
+            [req.params.id]
+        );
+        res.json({ deleted: result.rows[0] });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ error: "Something went wrong" });
+    }
+},
+);
+
 app.use((req, res) => {
     res.status(404).json({ error: "Route not found" });
 });
