@@ -4,8 +4,9 @@ let app = express();
 const { Pool } = require("pg");
 require("dotenv").config();
 const cors = require("cors");
-const bcrypt = require("bcrypt");
+//const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
+const { supabase } = require("./supabaseClient");
 
 const pool = new Pool({
     connectionString: process.env.DATABASE_URL,
@@ -15,7 +16,28 @@ const pool = new Pool({
 app.use(cors());
 app.use(express.json());
 
-app.post("/signup", async (req, res) => {
+app.post("/auth/signup", async (req, res) => {
+    const { email, password } = req.body;
+    const { data, error } = await supabase.auth.signUp({ email, password });
+    if (error) {
+        if (error.message.includes("already registered")) {
+            return res.status(409).json({ error: "Email already in use" });
+        }
+        return res.status(400).json({ error: error.message });
+    }
+    res.status(201).json({ user: data.user });
+});
+
+app.post("/auth/login", async (req, res) => {
+    const { email, password } = req.body;
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) {
+        return res.status(401).json({ error: error.message });
+    }
+    res.json({ session: data.session });
+});
+
+/*app.post("/signup", async (req, res) => {
     const { username, password } = req.body;
     try {
         const hash = await bcrypt.hash(password, 12);
@@ -28,9 +50,9 @@ app.post("/signup", async (req, res) => {
         console.error(err);
         res.status(500).json({ error: "Something went wrong" });
     }
-});
+});*/
 
-app.post("/login", async (req, res) => {
+/*app.post("/login", async (req, res) => {
     const { username, password } = req.body;
     try {
         const result = await pool.query(
@@ -64,9 +86,9 @@ app.post("/login", async (req, res) => {
         console.error(err);
         res.status(500).json({ error: "Something went wrong" });
     }
-});
+});*/
 
-app.post("/refresh", (req, res) => {
+/*app.post("/refresh", (req, res) => {
     const { refreshToken } = req.body;
     if (!refreshToken) {
         return res.status(401).json({ error: "Missing refresh token" });
@@ -82,7 +104,7 @@ app.post("/refresh", (req, res) => {
         );
         res.json({ accessToken });
     });
-});
+});*/
 
 function verifyToken(req, res, next) {
     const auth = req.headers.authorization;
