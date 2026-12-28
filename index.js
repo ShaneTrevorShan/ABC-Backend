@@ -5,7 +5,7 @@ const { Pool } = require("pg");
 require("dotenv").config();
 const cors = require("cors");
 //const bcrypt = require("bcrypt");
-const jwt = require("jsonwebtoken");
+//const jwt = require("jsonwebtoken");
 const { supabase } = require("./supabaseClient");
 
 const pool = new Pool({
@@ -106,7 +106,7 @@ app.post("/auth/login", async (req, res) => {
     });
 });*/
 
-function verifyToken(req, res, next) {
+/*function verifyToken(req, res, next) {
     const auth = req.headers.authorization;
     if (!auth) return res.status(401).end();
     const token = auth.split(" ")[1];
@@ -115,10 +115,32 @@ function verifyToken(req, res, next) {
         req.user = decoded;
         next();
     });
+}*/
+
+async function verifySupabaseSession(req, res, next) {
+    const auth = req.headers.authorization;
+    if (!auth) return res.status(401).end();
+
+    const token = auth.split(" ")[1];
+
+    const { data, error } = await supabase.auth.getUser(token);
+    if (error || !data.user) return res.status(401).end();
+
+    req.user = {
+        userId: data.user.id,
+        email: data.user.email,
+        role: data.user.app_metadata?.role || "user",
+    };
+
+    next();
 }
 
-app.get("/whoami", verifyToken, (req, res) => {
-    res.json({ userId: req.user.userId, username: req.user.username });
+app.get("/whoami", verifySupabaseSession, (req, res) => {
+    res.json({
+        userId: req.user.userId,
+        email: req.user.email,
+        role: req.user.role
+    });
 });
 
 function requireRole(role) {
@@ -142,7 +164,7 @@ app.get("/posts", async (req, res) => {
     }
 });
 
-app.post("/posts", verifyToken, async (req, res) => {
+app.post("/posts", verifySupabaseSession, async (req, res) => {
     const { title, content } = req.body;
     try {
         const result = await pool.query(
@@ -156,7 +178,7 @@ app.post("/posts", verifyToken, async (req, res) => {
     }
 });
 
-app.patch("/posts/:id", verifyToken, async (req, res) => {
+app.patch("/posts/:id", verifySupabaseSession, async (req, res) => {
     const { id } = req.params;
     const { title, content, user_id } = req.body;
     try {
@@ -174,7 +196,7 @@ app.patch("/posts/:id", verifyToken, async (req, res) => {
     }
 });
 
-app.delete("/posts/:id", verifyToken, async (req, res) => {
+app.delete("/posts/:id", verifySupabaseSession, async (req, res) => {
     const { id } = req.params;
     const { user_id } = req.body;
     try {
@@ -191,22 +213,18 @@ app.delete("/posts/:id", verifyToken, async (req, res) => {
     }
 });
 
-app.delete(
-    "/posts/:id/force",
-    verifyToken,
-    requireRole("admin"),
-    async (req, res) => {
-        try {
-            const result = await pool.query(
-                "DELETE FROM abc_posts WHERE id = $1 RETURNING *",
-                [req.params.id]
-            );
-            res.json({ deleted: result.rows[0] });
-        } catch (err) {
-            console.error(err);
-            res.status(500).json({ error: "Something went wrong" });
-        }
-    },
+app.delete("/posts/:id/force", verifySupabaseSession, requireRole("admin"), async (req, res) => {
+    try {
+        const result = await pool.query(
+            "DELETE FROM abc_posts WHERE id = $1 RETURNING *",
+            [req.params.id]
+        );
+        res.json({ deleted: result.rows[0] });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ error: "Something went wrong" });
+    }
+},
 );
 
 app.use((req, res) => {
